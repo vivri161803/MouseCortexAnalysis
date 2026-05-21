@@ -30,37 +30,54 @@ La pipeline copre due macro-aree:
 1. **Analisi Esplorativa**: Statistiche di rete, centralità, omofilia, clustering
 2. **Model Fitting**: ERGM (con model selection via AIC/BIC, diagnostiche MCMC e GOF) e modelli a variabili latenti (SBM e DLSM)
 
----
+### Modelli ERGM fittati (spiegazione)
 
-### Dettaglio dei Modelli ERGM Fittati
-La stima degli Exponential Random Graph Models (ERGM) segue una progressione metodologica per testare ipotesi biologiche e strutturali:
+Questi modelli rappresentano una progressione logica che va da ipotesi semplici (indipendenza tra coppie di nodi) a ipotesi complesse che catturano la microstruttura locale e la complessità biologica del cervello.
 
-#### 1. Modelli a Indipendenza Diadica
-Assumono che la formazione di ciascun arco sia indipendente dagli altri archi del network.
-- **Modello Nullo (`net ~ edges`)**: Stima solo la densità globale di base del network (equivalente a un grafo Erdős-Rényi).
-- **Modello con Covariate Nodali (`net ~ edges + nodefactor("type1")`)**: Verifica se specifici tipi di nodi (es. i frammenti dendritici rispetto ai neuroni caratterizzati) hanno una propensione significativamente diversa a connettersi.
-- **Modello di Omofilia Anatomica (`net ~ edges + nodematch("type1")`)**: Testa l'ipotesi per cui elementi dello stesso tipo anatomico (es. dendrite-dendrite) tendano a connettersi maggiormente tra loro rispetto a elementi diversi.
-- **Modello di Omofilia Funzionale e Reciprocità (`net ~ edges + nodematch("type1") + nodematch("type2") + mutual`)**: Aggiunge l'ipotesi di omofilia funzionale (target eccitatori con target eccitatori) e testa l'effetto `mutual` (reciprocità). Ci aspettiamo che la reciprocità sia positiva e molto significativa, rispecchiando i circuiti di feedback biologico.
-
-#### 2. Modelli a Dipendenza Diadica ed Effetti Strutturali (GW Terms)
-Assumono che la probabilità di connessione dipenda dal vicinato locale. Per evitare la degenerazione matematica del modello (esplosione a grafi vuoti o pieni) usiamo statistiche geometricamente pesate con parametro di decadimento fisso a $0.5$:
-- **Controllo Distribuzione dei Gradi (`gwidegree` & `gwodegree`)**: Modella la tendenza ad evitare nodi con un numero irrealistico di sinapsi (hub eccessivi), riflettendo i limiti biologici e fisici dello spazio sinaptico.
-- **Clustering Locale (`gwesp`)**: Rappresenta la transitività. Testa se due neuroni connessi a un terzo neurone comune hanno una maggiore probabilità di connettersi tra loro (creazione di micro-colonne corticali), con rendimenti marginali decrescenti all'aumentare dei vicini in comune.
+Ecco la spiegazione dettagliata di ciascun modello che andremo a stimare (fittare):
 
 ---
 
-### Modelli a Variabili Latenti: Aspettative e Interpretazione
-Questi modelli non si basano su covariate note ma estraggono la struttura latente (nascosta) del network a partire dal pattern di connessione osservato.
+### A. Modelli a Indipendenza Diadica
+In questi modelli, assumiamo che la presenza di una connessione (sinapsi) tra il neurone A e il neurone B non sia influenzata da ciò che fanno gli altri neuroni. Servono a testare l'effetto delle **covariate nodali** (`type1` e `type2`).
+
+1.  `net ~ edges + nodefactor("type1")`
+    *   `edges`: Corrisponde all'intercetta di una regressione logistica. Rappresenta la densità di base del network (la probabilità complessiva che due neuroni a caso siano connessi).
+    *   `nodefactor("type1")`: Verifica se alcune categorie biologiche di nodi (es. i frammenti dendritici rispetto ai neuroni piramidali) hanno una propensione generale più alta a far parte di connessioni (sia come emittenti che come riceventi), a prescindere da chi sia l'altro nodo.
+2.  `net ~ edges + nodematch("type1")`
+    *   `nodematch("type1")`: Verifica l'ipotesi di **omofilia**. Risponde alla domanda: *I neuroni preferiscono connettersi a loro simili?* Ad esempio, i frammenti dendritici sinaptano preferenzialmente con altri frammenti dendritici rispetto ai corpi cellulari? Un coefficiente positivo indica omofilia (attrazione per i simili), negativo indica eterofilia (attrazione per i diversi).
+3.  `net ~ edges + nodematch("type1") + nodematch("type2") + mutual`
+    *   Aggiunge l'omofilia su `type2` (es. i target eccitatori si connettono di preferenza ad altri eccitatori?).
+    *   `mutual` (Reciprocità): Misura la tendenza a formare connessioni bidirezionali ($A \to B$ e contemporaneamente $B \to A$). Nei circuiti neurali, i circuiti di feedback (reciprocità) sono cruciali per la stabilità del segnale. Un coefficiente positivo e significativo indicherà che le sinapsi reciproche sono molto più frequenti di quanto ci aspetteremmo per puro caso.
+
+---
+
+### B. Modelli con Effetti Strutturali e Geometri Weighted (GW) Terms 
+Qui entriamo nei modelli a **dipendenza diadica**: la presenza di una sinapsi tra A e B *dipende* dalle altre connessioni presenti (ad esempio, se A e B sono già connessi a un terzo neurone C, la probabilità che si connettano tra loro aumenta).
+Se usassimo statistiche classiche come il numero di "triangoli", l'algoritmo di stima fallirebbe quasi sempre per **degenerazione** (le simulazioni produrrebbero grafi o completamente vuoti o completamente pieni). Per questo usiamo i termini **Geometrically Weighted (GW)**:
+
+4.  `net ~ edges + mutual + gwidegree(0.5, fixed=TRUE) + gwodegree(0.5, fixed=TRUE)`
+    *   `gwidegree` (Geometrically Weighted In-Degree) e `gwodegree` (Geometrically Weighted Out-Degree): Regolano la distribuzione dei gradi della rete (rispettivamente per le connessioni in entrata e in uscita).
+    *   *Significato:* Modellano la presenza di "hub" (super-neuroni con moltissime connessioni). La componente geometrica con decadimento $\alpha=0.5$ significa che avere 2 o 3 connessioni in entrata fa una grande differenza, ma passare da 20 a 21 connessioni ha un impatto marginale quasi nullo. Questo impedisce al modello di degenerare creando nodi con un numero irrealistico di sinapsi.
+5.  `net ~ edges + mutual + gwesp(0.5, fixed=TRUE)`
+    *   `gwesp` (Geometrically Weighted Edgewise Shared Partners): È lo strumento principale per misurare la **transitività** (il clustering, ovvero la regola "gli amici dei miei amici sono miei amici").
+    *   *Significato:* Conta quante terze parti (neuroni C) supportano la connessione tra A e B. Il decadimento a $0.5$ cattura un principio biologico realistico: avere 1 o 2 vicini in comune aumenta molto la probabilità di un legame tra A e B (creazione di micro-colonne corticali), ma avere 10 vicini in comune non dà un beneficio proporzionalmente maggiore, prevenendo la formazione di ammassi di sinapsi matematicamente degeneri.
+
+Fittando questa serie di modelli potremo confrontare (tramite AIC/BIC) se il connettoma corticale del topo è spiegato meglio da semplici proprietà biologiche dei nodi (omofilia del tipo cellulare) o da dinamiche di auto-organizzazione strutturale (reciprocità e clustering locale/GWESP).
+
+### Modelli a variabili latenti (SBM e DLSM): Aspettative e Interpretazione
+
+Questi modelli non si basano sulle covariate note del network (`type1` e `type2`), ma hanno l'obiettivo di estrarre la struttura relazionale latente (non osservata) direttamente dal pattern di connettività dei dati. 
 
 #### 1. Stochastic Blockmodels (SBM)
-- **Cosa fa**: Raggruppa i nodi del network in $Q$ blocchi (cluster) latenti strutturalmente equivalenti. Due nodi nello stesso blocco avranno una probabilità simile di connettersi con i nodi di tutti gli altri blocchi.
-- **Cosa ci aspettiamo di osservare**:
-  - L'algoritmo non supervisionato individuerà dei blocchi latenti ottimali.
-  - Eseguendo una tabella di contingenza (`table()`) tra i blocchi stimati e le variabili reali (`type1` e `type2`), ci aspettiamo di osservare che alcuni blocchi corrispondano fortemente alle categorie funzionali. Ad esempio, un blocco potrebbe concentrare quasi tutti i target eccitatori (`Postsynaptic excitatory target`) e un altro i target inibitori, confermando che il pattern di connettività rispecchia la fisiologia neuronale reale.
+*   **Cosa fa:** Raggruppa i 195 nodi del network in $Q$ blocchi (o cluster) latenti strutturalmente equivalenti. Due nodi nello stesso blocco avranno una probabilità simile di connettersi con i nodi di tutti gli altri blocchi.
+*   **Cosa ci aspettiamo di osservare:** 
+    *   L'algoritmo non supervisionato `estimateSimpleSBM()` troverà il numero ottimale di blocchi latenti.
+    *   Incrociando i blocchi trovati con gli attributi noti (`type1` e `type2`) tramite tabelle di contingenza (`table()`), ci aspettiamo di osservare una forte corrispondenza biologica. Ad esempio, che un blocco concentri prevalentemente target eccitatori (`Postsynaptic excitatory target`) e un altro i target inibitori (`Postsynaptic inhibitory target`), validando il fatto che la struttura latente rispecchia la specializzazione funzionale sinaptica.
 
 #### 2. Distance Latent Space Models (DLSM)
-- **Cosa fa**: Proietta i neuroni in uno spazio geometrico latente (solitamente bidimensionale $d=2$ o tridimensionale $d=3$). La probabilità di connessione tra due nodi è modellata come inversamente proporzionale alla loro distanza euclidea in questo spazio latente.
-- **Cosa ci aspettiamo di osservare**:
-  - Nodi con profili di connessione affini si troveranno geometricamente vicini nella visualizzazione grafica del modello.
-  - La visualizzazione mostrerà i nodi del topo colorati in base a `type1` o `type2`. Ci aspettiamo di osservare cluster visivamente separati (es. i frammenti dendritici inibitori raggruppati da un lato, quelli eccitatori dall'altro).
-  - Il confronto del BIC tra $d=2$ e $d=3$ ci permetterà di capire se la complessità relazionale della corteccia visiva del topo è descrivibile in modo parsimonioso in un piano bidimensionale o se richiede dimensioni latenti superiori per essere adeguatamente riassunta.
+*   **Cosa fa:** Proietta i neuroni in uno spazio geometrico latente continuo (bidimensionale $d=2$ o tridimensionale $d=3$). La probabilità di connessione tra due nodi viene modellata come inversamente proporzionale alla loro distanza euclidea in questo spazio geometrico latente.
+*   **Cosa ci aspettiamo di osservare:**
+    *   I nodi con profili di connessione affini si posizioneranno geometricamente vicini nello spazio latente. 
+    *   Visualizzando lo spazio latente con i colori corrispondenti alle classi biologiche (`type1` e `type2`), ci aspettiamo di osservare dei cluster spaziali visivamente separati (es. i frammenti dendritici eccitatori e inibitori localizzati in regioni distinte del grafico).
+    *   Il confronto dell'indice BIC tra $d=2$ e $d=3$ ci permetterà di capire se la complessità relazionale della corteccia cerebrale del topo può essere riassunta in modo parsimonioso in un piano bidimensionale o se richiede coordinate tridimensionali per una corretta modellazione.
