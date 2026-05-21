@@ -16,7 +16,7 @@
 
 ## Formato Dati
 - **Input**: `mouse_cortex.graphml` (GraphML, creato da igraph)
-- **Output**: Script R `.R` eseguibile, plot PNG/PDF, tabelle riassuntive
+- **Output**: Script R `.R` eseguibile, plot PNG/PDF, tabelle riassuntive .csv
 
 ## Vincoli
 - Non utilizziamo pacchetti aggiuntivi oltre quelli elencati (e loro dipendenze)

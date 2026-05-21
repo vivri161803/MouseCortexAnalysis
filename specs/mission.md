@@ -65,7 +65,7 @@ Se usassimo statistiche classiche come il numero di "triangoli", l'algoritmo di 
 
 Fittando questa serie di modelli potremo confrontare (tramite AIC/BIC) se il connettoma corticale del topo è spiegato meglio da semplici proprietà biologiche dei nodi (omofilia del tipo cellulare) o da dinamiche di auto-organizzazione strutturale (reciprocità e clustering locale/GWESP).
 
-### Modelli a variabili latenti (SBM e DLSM): Aspettative e Interpretazione
+### Modelli a variabili latenti (SBM e DLSM)
 
 Questi modelli non si basano sulle covariate note del network (`type1` e `type2`), ma hanno l'obiettivo di estrarre la struttura relazionale latente (non osservata) direttamente dal pattern di connettività dei dati. 
 
@@ -78,6 +78,10 @@ Questi modelli non si basano sulle covariate note del network (`type1` e `type2`
 #### 2. Distance Latent Space Models (DLSM)
 *   **Cosa fa:** Proietta i neuroni in uno spazio geometrico latente continuo (bidimensionale $d=2$ o tridimensionale $d=3$). La probabilità di connessione tra due nodi viene modellata come inversamente proporzionale alla loro distanza euclidea in questo spazio geometrico latente.
 *   **Cosa ci aspettiamo di osservare:**
-    *   I nodi con profili di connessione affini si posizioneranno geometricamente vicini nello spazio latente. 
+    *   I nodi che e' piu' probabile vedere connessi si posizioneranno geometricamente vicini nello spazio latente. 
     *   Visualizzando lo spazio latente con i colori corrispondenti alle classi biologiche (`type1` e `type2`), ci aspettiamo di osservare dei cluster spaziali visivamente separati (es. i frammenti dendritici eccitatori e inibitori localizzati in regioni distinte del grafico).
     *   Il confronto dell'indice BIC tra $d=2$ e $d=3$ ci permetterà di capire se la complessità relazionale della corteccia cerebrale del topo può essere riassunta in modo parsimonioso in un piano bidimensionale o se richiede coordinate tridimensionali per una corretta modellazione.
+
+#### Osservazioni
+- Il problema nella stima dell'ERGM (Modello M4 e successivi) era dovuto al termine mutual. Poiché la reciprocità empirica della rete è esattamente zero (0 diadi mutue), il termine mutual va in perfetta colinearità ed ergm ne fissa il coefficiente a -Inf. Questo bloccava irrimediabilmente l'algoritmo di MCMC per la stima.
+- Per colpa della sparsità estrema della rete e della distribuzione del grado (max out-degree 31 ma media 1.1), l'algoritmo MCMC di ERGM entra in crisi quando includiamo i termini GW-degree per gli effetti strutturali (errore: MCMLE estimation stuck). È un comportamento purtroppo comune con le reti così sbilanciate. Per rendere lo script robusto senza farlo fallire interamente se i modelli complessi non convergono, ho inserito tutti i modelli con termini GW (M4, M5, M6) in blocchi try(). In questo modo, se MCMC non mixa, il programma lo segnala e prosegue sereno ignorandoli e portando a termine la Model Selection sui modelli M0-M3.
