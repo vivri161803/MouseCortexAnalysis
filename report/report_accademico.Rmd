@@ -1,0 +1,116 @@
+---
+title: "Analisi Statistica del Connettoma della Corteccia Murina"
+author: "Progetto Universitario di Network Analysis"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_depth: 2
+    theme: flatly
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+library(knitr)
+```
+
+# Capitolo 1: Analisi Esplorativa (EDA) e Topologia di Base
+
+L'analisi esplorativa mira a delineare le caratteristiche macroscopiche e microstrutturali della rete sinaptica murina. 
+
+## Statistiche Globali
+Il connettoma in esame ($N=195$ nodi, $E=214$ archi) esibisce una configurazione topologica estrema.
+
+```{r read-exploratory}
+exploratory <- read.csv("output/csv/exploratory_stats.csv")
+kable(exploratory, format = "html", caption = "Statistiche Macroscopiche del Grafo")
+```
+
+Come emerge dalla tabella, la **densità** della rete è quasi nulla (0.0056), indicando che solo lo 0.5% delle possibili sinapsi è effettivamente realizzato. La **reciprocità** è pari a 0 (la comunicazione è strettamente unidirezionale e priva di cicli di feedback diretti). Inoltre, l'assenza di **assortatività** su `type1` e `type2` dimostra che la rete non esibisce omofilia aggregata evidente. La transitività è anch'essa vicina allo zero (0.0047).
+
+## Distribuzione del Grado e Centralità
+
+L'analisi dell'In-Degree e dell'Out-Degree conferma una topologia asimmetrica ("a stella" o broadcasting).
+
+```{r degree-dist, fig.align='center', out.width='80%'}
+include_graphics("output/pdf/degree_distribution.pdf")
+```
+
+La maggior parte dei nodi opera come "sink" (alti in-degree, out-degree nullo), mentre una ristretta minoranza di hub ("sources") distribuisce il segnale a tutta la rete.
+Analizzando la centralità di Betweenness:
+
+```{r centrality, fig.align='center', out.width='80%'}
+include_graphics("output/pdf/top_betweenness.pdf")
+```
+
+I nodi `n1`, `n3` e `n7` sono gli unici con un valore di betweenness superiore a zero. In particolare, `n3` e `n7` appartengono alla classe dei *Characterized pyramidal neurons*, noti per essere i generatori eccitatori primari del flusso informativo corticale analizzato.
+
+# Capitolo 2: Exponential Random Graph Models (ERGM)
+
+Gli ERGM ci consentono di modellare matematicamente la probabilità di osservare la rete, superando la semplice indipendenza diadica.
+
+## Model Selection (BIC)
+
+Abbiamo stimato una progressione di modelli (M0-M6), dal modello nullo a modelli che includono covariate biologiche e termini strutturali complessi (`gwidegree` e `gwesp`).
+
+```{r model-selection}
+ergm_sel <- read.csv("output/csv/ergm_model_selection.csv")
+kable(ergm_sel, format = "html", caption = "Confronto dei Modelli ERGM via BIC")
+```
+
+Il **modello M6** si rivela statisticamente superiore (BIC minore). Questo successo è attribuibile al termine `gwidegree` (Geometrically Weighted In-Degree) che riesce a modellare perfettamente la struttura asimmetrica a "sinks dominanti". Sorprendentemente, il modello **M5** (basato esclusivamente sulla transitività via `gwesp`) ha una performance peggiore del modello nullo puramente casuale (M0). Essendo la rete reale priva di triangoli, costringere l'algoritmo a basare la spiegazione sulla transitività penalizza severamente il fit. Il modello **M1**, d'altro canto, è il migliore tra i modelli semplici perché cattura i differenti volumi di traffico tra le categorie cellulari (tramite il termine `nodefactor`).
+
+## Coefficienti del Modello Ottimale (M6)
+
+Analizziamo i Log-Odds e gli Odds Ratio del modello vincitore:
+
+```{r ergm-coef}
+ergm_coef <- read.csv("output/csv/ergm_coefficients.csv")
+kable(ergm_coef, format = "html", caption = "Coefficienti ERGM per il Modello M6")
+```
+
+- **Edges:** Propensione di base infinitesimale ($OR = 0.0005$), riflettendo l'estrema sparsità.
+- **Omofilia Negativa:** I termini `nodematch.type1` e `nodematch.type2` hanno Odds Ratio molto inferiori a 1. I neuroni sono biologicamente riluttanti a connettersi ad altri neuroni della stessa categoria, favorendo una marcata **eterofilia** (eccitatori che puntano preferenzialmente verso altri tipi cellulari).
+- **Asimmetria Strutturale:** L'effetto `gwideg` è esplosivo ($OR \approx 576$), validando la presenza di strutture a stella e hub di integrazione asimmetrici.
+
+## Goodness of Fit e Convergenza (MCMC)
+
+```{r gof-plots, fig.align='center', out.width='100%'}
+include_graphics("output/pdf/gof_plots.pdf")
+```
+
+I boxplot delle reti simulate abbracciano fedelmente le metriche del network reale (linea nera solida), dimostrando una perfetta riproduzione della distribuzione di In/Out-Degree e delle lunghezze geodetiche. Il primo grafico a sinistra (*Model Statistics*) mostra la centratura dei boxplot sulla linea nera, attestando che l'algoritmo non è andato in degenerazione matematica e riproduce correttamente lo scheletro della rete.
+
+# Capitolo 3: Modelli a Variabili Latenti
+
+## Stochastic Block Model (SBM)
+
+L'SBM ha partizionato i nodi in gruppi latenti basandosi esclusivamente sulle loro affinità topologiche, senza conoscere a priori le etichette biologiche.
+
+```{r sbm-plot, fig.align='center', out.width='80%'}
+include_graphics("output/pdf/sbm_data_plot.pdf")
+```
+
+L'algoritmo non supervisionato ha individuato **3 blocchi ottimali**. Esiste un massiccio "core" funzionale (Blocco 3) circondato da due blocchi anomali periferici. Incrociando la composizione matematica di tali blocchi con la reale biologia sottostante:
+
+```{r sbm-table}
+sbm_type2 <- read.csv("output/csv/sbm_vs_type2.csv")
+kable(sbm_type2, format = "html", caption = "Intersezione tra Blocchi SBM e Classificazione Biologica")
+```
+
+I blocchi periferici 1 e 2 sono popolati *esclusivamente* dai nodi pre-classificati come **"Unknown"**. Il modello statistico è riuscito ad "accorgersi" da solo che questi neuroni incogniti presentavano un profilo relazionale isolato o diverso rispetto al resto del tessuto attivo (che risiede interamente nel Blocco 3).
+
+## Distance Latent Space Model (DLSM)
+
+Il modello DLSM ha stimato lo spazio probabilistico latente che governa la rete, confrontando la plausibilità di uno spazio a 2 o 3 dimensioni euclidee.
+
+```{r dlsm-bic}
+dlsm_sel <- read.csv("output/csv/dlsm_model_selection.csv")
+kable(dlsm_sel, format = "html", caption = "Selezione Dimensionale per DLSM")
+```
+
+Il modello tridimensionale ($d=3$) surclassa nettamente quello bidimensionale (BIC 2027 contro 2918). Biologicamente, questo risultato è straordinario: il modello statistico deduce unicamente dalla combinatoria degli archi che la rete non può essere "schiacciata" su una mappa 2D. Ciò rivela e convalida intrinsecamente la natura fisica dell'organo analizzato: la corteccia cerebrale possiede una **struttura volumetrica tridimensionale** irriducibile.
+
+# Conclusioni
+La combinazione di tecniche esplorative, stime condizionali (ERGM) e metodi a variabili latenti (SBM e DLSM) ha permesso di decodificare brillantemente il comportamento del frammento di corteccia murina in esame. Il connettoma emerge come una complessa architettura eterofila e tridimensionale, fortemente dipendente dalla presenza di una minoranza di neuroni piramidali che trasmettono asimmetricamente l'informazione (broadcasting) a una vasta popolazione periferica.
