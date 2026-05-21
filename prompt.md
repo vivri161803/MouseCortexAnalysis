@@ -1,0 +1,35 @@
+Della prossima raggruppa:
+- il punto 1 come ANALISI ESPLORATIVA
+- il punto 2 come MODEL FITTING (fitting modelli -> model selection -> interpretazione dei risultati). Questo secondo passo viene effetttuato per due classi di modelli distinte, i modelli erg ed i modelli a viariabili latenti (SBM, DLSM)
+
+Ecco una scaletta metodologica dettagliata e rigorosa per l'analisi statistica dei network, strutturata sulle routine estratte dai tuoi script. Questa guida è impostata come struttura per un report accademico.
+Librerie principali impiegate: igraph, network, ergm, latentnet, sbm, intergraph.
+1. Statistiche della Rete Considerata
+Preparazione del grafo: Importazione dei dati e creazione di oggetti grafo tramite igraph, definendone la natura orientata o non orientata tramite as_undirected() o as_directed(). Gestione della matrice di adiacenza con as_adjacency_matrix() ponendo la diagonale a NA.
+Analisi della Connettività Globale: Calcolo della densità del network con edge_density() per quantificare la proporzione di legami osservati rispetto al totale possibile.
+Analisi delle Diadi e Reciprocità: Estrazione del censimento diadico tramite dyad_census() per identificare legami nulli, asimmetrici e mutui. Calcolo della tendenza alla reciprocità con la funzione reciprocity().
+Analisi delle Triadi e Transitività: Esecuzione del censimento triadico con triad_census() per studiare la microstruttura locale. Misurazione della tendenza al clustering e alla chiusura triadica globale tramite transitivity().
+Omofilia e Assortatività: Valutazione della tendenza dei nodi a connettersi a nodi simili calcolando l'assortativity coefficient (sia per attributi qualitativi che quantitativi come l'età) con la funzione assortativity().
+Centralità a livello di Nodo: Calcolo della degree centrality non standardizzata e standardizzata tramite la funzione degree(). Indagine dei percorsi minimi con distances() per il calcolo della closeness centrality tramite closeness(). Valutazione del ruolo di intermediario dei nodi con betweenness().
+Centralizzazione Globale: Sintesi delle disuguaglianze strutturali dell'intero network ricavando gli indici di centralizzazione tramite centr_degree(), centr_clo() e centr_betw().
+2. Modelli ERGM (Exponential Random Graph Models)
+Conversione Oggetti: Trasformazione degli oggetti igraph in oggetti della classe network mediante il pacchetto intergraph o la funzione network(), essenziale per l'uso del pacchetto ergm.
+Inclusione Attributi: Assegnazione delle covariate nodali (ad esempio dipartimento o età) all'oggetto network tramite l'operatore %v%.
+Modello Nullo (Simple Random Graph): Stima del modello di base Erdős–Rényi specificando unicamente la statistica edges nella formula ergm(net ~ edges).
+Modelli a Indipendenza Diadica: Inserimento graduale di effetti di covarianza nodale. Valutazione degli effetti principali usando nodecov() per variabili continue e nodefactor() per variabili categoriali. Aggiunta di effetti di omofilia specificando absdiff() o nodematch(), seguiti dalla tendenza alla reciprocità specificando mutual.
+Modelli Markoviani ed Effetti Strutturali: Transizione verso modelli complessi che violano l'indipendenza diadica. Inserimento sperimentale di star effects (istar(2), ostar(2)) e triangoli (triangle).
+Geometrically Weighted Terms (Prevenzione della Degenerazione): Risoluzione dei problemi di non convergenza dei modelli Markoviani sostituendo i termini standard con statistiche pesate. Impiego di gwidegree() e gwodegree()per la distribuzione dei gradi, e dei termini relativi ai partner condivisi come gwesp() (Geometrically Weighted Edgewise Shared Partners) e gwdsp() (Geometrically Weighted Dyadwise Shared Partners) definendo specifici parametri di decadimento.
+3. Model Selection tra i Modelli ERGM
+Estrazione dei Criteri Informativi: Lettura dei valori di AIC (Akaike Information Criterion) e BIC (Bayesian Information Criterion) estratti dalla funzione summary() dei singoli modelli stimati.
+Confronto Diretto: Utilizzo delle funzioni base AIC(mod_a, mod_b) e BIC(mod_a, mod_b) per comparare specifiche formulazioni concorrenti.
+Regola di Decisione: Selezione del modello con il valore informativo più basso. Preferenza accordata all'indice BIC, in quanto penalizza in maniera più conservativa l'aggiunta di parametri, tutelando contro l'overfitting.
+4. Commento e Interpretazione dei Risultati
+Lettura dell'Output: Interpretazione della magnitudo, del segno e della significatività statistica dei coefficienti restituiti da summary(). Un coefficiente positivo e significativo per edges indica una propensione alla formazione di legami superiore al caso, mentre coefficienti negativi indicano il contrario.
+Conversione Log-odds: Interpretazione probabilistica del termine edges o dei main effects calcolando gli odds ratio con la funzione exp() sui coefficienti, oppure derivando la probabilità di un tie tramite la trasformazione inversa del logit $exp(\theta)/(1+exp(\theta))$.
+Diagnostiche MCMC: Verifica dell'esplorazione dello spazio dei parametri e della stazionarietà della catena di Markov applicando la funzione mcmc.diagnostics(). Ispezione grafica per assicurarsi che i trace plot siano ben mixati e le distribuzioni a posteriori siano simmetriche (bell-shaped).
+Goodness of Fit (GOF): Valutazione della bontà di adattamento strutturale del modello ottimo. Utilizzo della funzione simulate() per generare un pool di network artificiali basati sui parametri stimati, confrontando poi le statistiche descrittive (es. transitività e deviazione standard del grado) dei network simulati con i valori reali del network osservato tramite istogrammi.
+5. Utilizzo di Modelli a Variabili Latenti (SBM e DLSMs)
+Stochastic Blockmodels (SBM): Caricamento del pacchetto sbm e stima dei blocchi latenti a partire dalla matrice di adiacenza $Y$ invocando estimateSimpleSBM(Y, "bernoulli"). Estrazione delle probabilità di blocco ($blockProp), della matrice di connettività ($connectParam$mean) e dell'appartenenza ai cluster ($memberships). Visualizzazione strutturale con la funzione plot(sbm_model, type = "data").
+Analisi delle Appartenenze SBM: Incrocio tra i blocchi latenti individuati e gli attributi noti (es. dipartimento, età) mediante l'uso di table() e tapply() per validare il significato concettuale delle partizioni stimate.
+Latent Space Models (DLSM): Caricamento del pacchetto latentnet. Stima di uno spazio latente euclideo integrando la funzione ergmm(net ~ edges + euclidean(d)), dove $d$ è la dimensionalità ($d=2$, $d=3$).
+Selezione e Visualizzazione Spazio Latente: Confronto tra spazi latenti a dimensionalità differenti richiamando l'indice bic.ergmm()$overall per decretare il modello più parsimonioso. Rappresentazione delle posizioni latenti spaziali e della loro convergenza avvalendosi delle funzioni generiche plot() e mcmc.diagnostics().
