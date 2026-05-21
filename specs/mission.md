@@ -14,10 +14,16 @@ Revisori accademici e comunità scientifica. L'output dovrà rispettare gli stan
   - **195 nodi** (neuroni e frammenti dendritici)
   - **214 archi** (connessioni sinaptiche)
 - **Attributi Nodali**:
-  - `type1` (3 categorie): Characterized pyramidal neuron (13), Cell body in EM volume (44), Dendritic fragment (138)
-  - `type2` (3 categorie): NA (14), Postsynaptic excitatory target (111), Postsynaptic inhibitory target (70)
+  - `type1` (Tipologia anatomica/sperimentale del nodo nel volume EM):
+    *   **Characterized pyramidal neuron** (13 nodi): Neuroni piramidali eccitatori principali per cui è stato interamente ricostruito il corpo cellulare e le proiezioni dendritiche.
+    *   **Cell body in EM volume** (44 nodi): Corpi cellulari di altri neuroni presenti nel volume campionato, non completamente caratterizzati nei dettagli morfologici.
+    *   **Dendritic fragment** (138 nodi): Frammenti di dendriti appartenenti a neuroni con corpo cellulare situato all'esterno del microscopico volume ricostruito.
+  - `type2` (Classificazione funzionale/sinaptica del target):
+    *   **Postsynaptic excitatory target** (111 nodi): Elementi target identificati come eccitatori (es. appartenenti a cellule piramidali).
+    *   **Postsynaptic inhibitory target** (70 nodi): Elementi target appartenenti a interneuroni inibitori (es. cellule GABAergiche).
+    *   **NA** (14 nodi): Non classificati o non applicabili (include i 13 *Characterized pyramidal neurons* sorgenti dell'analisi di tracciamento).
 - **Attributi degli Archi**:
-  - `weight` (double): Peso della connessione sinaptica
+  - `weight` (double): Peso della connessione sinaptica (numero o estensione delle giunzioni sinaptiche).
 
 ## Scope
 La pipeline copre due macro-aree:
